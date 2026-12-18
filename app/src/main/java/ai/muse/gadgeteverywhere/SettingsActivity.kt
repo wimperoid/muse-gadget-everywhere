@@ -10,42 +10,6 @@ import android.widget.Toast
 import org.json.JSONObject
 
 class SettingsActivity : Activity() {
-    private var irodoriStatusRef: (() -> Unit)? = null
-
-    private fun pickIrodoriFile(request: Int) {
-        val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(android.content.Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-        }
-        startActivityForResult(intent, request)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data ?: return
-        if (resultCode != RESULT_OK || (requestCode != REQ_MODEL && requestCode != REQ_VOICE)) return
-        val dest = if (requestCode == REQ_MODEL) IrodoriVoice.modelFile(this) else IrodoriVoice.voiceFile(this)
-        Toast.makeText(this, R.string.irodori_importing, Toast.LENGTH_LONG).show()
-        Thread {
-            val ok = try {
-                dest.parentFile?.mkdirs()
-                val tmp = java.io.File(dest.parentFile, dest.name + ".part")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    tmp.outputStream().use { input.copyTo(it, 1 shl 20) }
-                } ?: throw java.io.IOException("no stream")
-                if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
-                true
-            } catch (_: Exception) { false }
-            runOnUiThread {
-                Toast.makeText(this, if (ok) R.string.irodori_imported else R.string.irodori_import_failed, Toast.LENGTH_LONG).show()
-                irodoriStatusRef?.invoke()
-            }
-        }.start()
-    }
-
-    private companion object { const val REQ_MODEL = 4101; const val REQ_VOICE = 4102 }
-
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val config = AppSettings.read(this)
@@ -92,11 +56,11 @@ class SettingsActivity : Activity() {
         }
         // This app uses a platform theme; SwitchCompat lacks required text/style attributes.
         @android.annotation.SuppressLint("UseSwitchCompatOrMaterialCode")
-        fun toggle(key: String, label: Int, default: Boolean = false) {
+        fun toggle(key: String, label: Int) {
             val control = Switch(this).apply {
                 text = getString(label)
                 setTextColor(getColor(R.color.ink))
-                isChecked = config.optBoolean(key, default)
+                isChecked = config.optBoolean(key, false)
                 setPadding(0, 18, 0, 18)
             }
             control.tag = key
@@ -122,26 +86,6 @@ class SettingsActivity : Activity() {
         toggle("developer", R.string.developer_mode)
         section(R.string.settings_calls, R.string.settings_calls_help)
         toggle("call_full_duplex", R.string.call_full_duplex)
-        toggle("irodori_voice", R.string.irodori_voice, default = true)
-        val irodoriStatus = Ui.bodyText(this, 14f).apply { tag = "irodori_status" }
-        fun showIrodoriStatus() {
-            val model = IrodoriVoice.modelFile(this).length()
-            val voice = IrodoriVoice.voiceFile(this).length()
-            irodoriStatus.text = getString(
-                if (IrodoriVoice.ready(this)) R.string.irodori_ready else R.string.irodori_missing,
-                model / 1_000_000, voice / 1_000)
-        }
-        showIrodoriStatus()
-        group.addView(irodoriStatus)
-        group.addView(Ui.secondaryButton(this, getString(R.string.irodori_import_model)).apply {
-            tag = "irodori_import_model"
-            setOnClickListener { pickIrodoriFile(REQ_MODEL) }
-        })
-        group.addView(Ui.secondaryButton(this, getString(R.string.irodori_import_voice)).apply {
-            tag = "irodori_import_voice"
-            setOnClickListener { pickIrodoriFile(REQ_VOICE) }
-        })
-        irodoriStatusRef = { showIrodoriStatus() }
         section(R.string.settings_automation, R.string.settings_automation_help)
         toggle("automation_api", R.string.automation_api)
         var automationKey = config.optString("automation_key")
