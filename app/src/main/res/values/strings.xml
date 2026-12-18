@@ -49,6 +49,14 @@
     <string name="settings_calls">Voice calls</string>
     <string name="settings_calls_help">Full duplex lets Muse hear you while it speaks. Use headphones, or Muse may hear itself.</string>
     <string name="call_full_duplex">Full duplex (use headphones)</string>
+    <string name="irodori_voice">Mint voice (irodori, on-device)</string>
+    <string name="irodori_ready">Irodori ready: model %1$d MB, voice %2$d KB. Calls speak in Mint voice.</string>
+    <string name="irodori_missing">Irodori not ready: model %1$d MB, voice %2$d KB. Import the PDD model and mint.voice.gguf; until then calls keep the original voice.</string>
+    <string name="irodori_import_model">Import irodori model (.gguf)</string>
+    <string name="irodori_import_voice">Import Mint voice (mint.voice.gguf)</string>
+    <string name="irodori_importing">Importing…</string>
+    <string name="irodori_imported">Imported.</string>
+    <string name="irodori_import_failed">Import failed.</string>
     <string name="notif_connected">Connected to your Muse</string>
     <string name="stop_service">Stop service</string>
     <string name="settings_title">Settings</string>
