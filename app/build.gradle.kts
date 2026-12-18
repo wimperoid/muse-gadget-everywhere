@@ -189,7 +189,7 @@ val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
     }
 }
 tasks.matching { task ->
-    task.name.startsWith("merge") && task.name.endsWith("NativeLibs")
+    task.name.startsWith("merge") && (task.name.endsWith("NativeLibs") || task.name.endsWith("JniLibFolders"))
 }.configureEach { dependsOn(fetchIrodoriEngine) }
 
 // Mint voice fork: engine is a prebuilt executable; do not strip it,
