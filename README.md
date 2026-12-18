@@ -112,3 +112,5 @@ Cloud control needs a Muse account, phone app and SDK token; [Muse SDK terms](ht
 ## License
 
 [Apache-2.0](LICENSE). Upstream SDK and third-party notices are preserved; see [NOTICE](NOTICE) and [upstream integration](docs/UPSTREAM.md).
+
+<!-- mint-voice branch: on-device irodori TTS for voice calls, Japanese localization -->

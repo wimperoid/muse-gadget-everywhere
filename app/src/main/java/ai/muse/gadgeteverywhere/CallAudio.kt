@@ -120,6 +120,9 @@ class CallAudio(
     @Volatile var playbackBytes: Long = 0
         private set
 
+    /** When true, reply audio is dropped (Mint voice speaks instead); write still reports a frame pending. */
+    @Volatile var muted: Boolean = false
+
     private enum class State { NEW, RUNNING, STOPPED }
 
     private val lock = Object()
@@ -129,6 +132,16 @@ class CallAudio(
     // Capture side (guarded by lock).
     private val captured = ArrayDeque<ByteArray>()
     @Volatile private var lastLevel = 0f
+
+    // Noise gate: frames below the threshold RMS are sent as silence so room noise does not
+    // trigger the server VAD. A short delay line (pre-roll) keeps speech onsets intact, and a
+    // hangover keeps the gate open through brief pauses inside a sentence.
+    private val gateThreshold: Float = run {
+        val slider = try { AppSettings.read(context).optInt("mic_gate", GATE_DEFAULT) } catch (_: Exception) { GATE_DEFAULT }
+        if (slider <= 0) 0f else Math.pow(10.0, (slider - 65) / 20.0).toFloat() // slider 1..50 -> -64..-15 dBFS
+    }
+    private val preRoll = ArrayDeque<Pair<ShortArray, Float>>()
+    private var hangover = 0
 
     // Playback side (guarded by lock).
     private val queue = ArrayDeque<ByteArray>()
@@ -218,6 +231,12 @@ class CallAudio(
      * call is no longer active.
      */
     fun write(pcm: ByteArray): Int {
+        if (muted) {
+            if (pcm.isEmpty() || pcm.size > FRAME_BYTES || pcm.size % 2 != 0) {
+                throw IllegalArgumentException("playback needs 1 to 960 PCM16 samples")
+            }
+            return if (isActive()) pcm.size else -1
+        }
         synchronized(lock) {
             if (closed || state != State.RUNNING) return -1
             if (pcm.isEmpty() || pcm.size > FRAME_BYTES || pcm.size % 2 != 0) {
@@ -234,6 +253,7 @@ class CallAudio(
 
     /** Discard what has not been heard yet; returns how many bytes that was. */
     fun flush(): Int {
+        if (muted) IrodoriVoice.flush()
         val t: AudioTrack?
         val discarded: Int
         synchronized(lock) {
@@ -398,9 +418,22 @@ class CallAudio(
 
     private fun deliver(frame: ShortArray) {
         var sum = 0.0
+        for (s in frame) sum += s.toDouble() * s
+        val level = (sqrt(sum / frame.size) / 32768.0).toFloat().coerceIn(0f, 1f)
+        lastLevel = level
+        // Delay line: emit the frame from PREROLL_FRAMES ago, gated by whether any frame in
+        // the window (or the hangover after it) reached the threshold.
+        preRoll.addLast(frame.copyOf() to level)
+        if (preRoll.size <= PREROLL_FRAMES) return
+        val (out, outLevel) = preRoll.removeFirst()
+        val loud = outLevel >= gateThreshold || preRoll.any { it.second >= gateThreshold }
+        if (loud) hangover = HANGOVER_FRAMES else if (hangover > 0) hangover--
+        // Half-duplex: never listen while Mint is speaking (echo self-trigger).
+        val speaking = muted && IrodoriVoice.isSpeaking()
+        if (speaking) hangover = 0
+        val open = !speaking && (gateThreshold <= 0f || loud || hangover > 0)
         val bytes = ByteBuffer.allocate(FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-        for (s in frame) { sum += s.toDouble() * s; bytes.putShort(s) }
-        lastLevel = (sqrt(sum / frame.size) / 32768.0).toFloat().coerceIn(0f, 1f)
+        for (s in out) bytes.putShort(if (open) s else 0)
         synchronized(lock) {
             if (closed || state != State.RUNNING) return
             if (captured.size >= MAX_CAPTURE_FRAMES) {
@@ -457,5 +490,8 @@ class CallAudio(
         const val MAX_QUEUE = 8 * FRAME_BYTES
         const val TRACK_BUFFER = 4 * FRAME_BYTES
         const val SLICE_BYTES = 480
+        const val GATE_DEFAULT = 23 // -42 dBFS RMS
+        const val PREROLL_FRAMES = 3 // 120 ms
+        const val HANGOVER_FRAMES = 15 // 600 ms
     }
 }
