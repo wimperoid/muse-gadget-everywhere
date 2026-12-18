@@ -428,7 +428,10 @@ class CallAudio(
         val (out, outLevel) = preRoll.removeFirst()
         val loud = outLevel >= gateThreshold || preRoll.any { it.second >= gateThreshold }
         if (loud) hangover = HANGOVER_FRAMES else if (hangover > 0) hangover--
-        val open = gateThreshold <= 0f || loud || hangover > 0
+        // Half-duplex: never listen while Mint is speaking (echo self-trigger).
+        val speaking = muted && IrodoriVoice.isSpeaking()
+        if (speaking) hangover = 0
+        val open = !speaking && (gateThreshold <= 0f || loud || hangover > 0)
         val bytes = ByteBuffer.allocate(FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         for (s in out) bytes.putShort(if (open) s else 0)
         synchronized(lock) {
