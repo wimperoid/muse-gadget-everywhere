@@ -73,8 +73,6 @@ android {
             useLegacyPackaging = true
         }
     }
-    sourceSets.getByName("main").jniLibs.srcDir(
-        layout.buildDirectory.dir("generated/irodoriJniLibs").get().asFile)
 }
 
 chaquopy {
@@ -144,4 +142,8 @@ val fetchIrodoriEngine by tasks.registering {
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
     .configureEach { dependsOn(fetchIrodoriEngine) }
+// Declare the generated jniLibs dir with its producer so every consumer
+// (merge, strip, package, lint) depends on the fetch task.
+android.sourceSets.getByName("main").jniLibs.srcDir(
+    files(irodoriJniLibs.get().asFile).builtBy(fetchIrodoriEngine))
 
