@@ -140,14 +140,14 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
 
 // Diagnostic: surface build failure as a GitHub Actions annotation.
 tasks.configureEach {
-    doFirst { println("::notice title=task::$name") }
+    doFirst { println("::warning file=app/build.gradle.kts,line=1,title=task::$name") }
 }
 gradle.buildFinished {
     var failure: Throwable? = this.failure
     var depth = 0
     while (failure != null && depth < 6) {
         val msg = (failure.javaClass.name + ": " + failure.message).replace("\n", " ").take(900)
-        println("::error title=gradle-failure-$depth::$msg")
+        println("::warning file=app/build.gradle.kts,line=1,title=gradle-failure-$depth::$msg")
         failure = failure.cause
         depth++
     }
