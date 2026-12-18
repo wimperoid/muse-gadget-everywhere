@@ -60,6 +60,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.getByName("main").jniLibs.srcDir("build/generated/irodoriJniLibs")
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -141,7 +142,6 @@ val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
         }
     }
 }
-android.sourceSets.getByName("main").jniLibs.srcDir(irodoriJniLibsDir)
 tasks.matching { task ->
     task.name.startsWith("merge") && task.name.endsWith("NativeLibs")
 }.configureEach { dependsOn(fetchIrodoriEngine) }
