@@ -4,7 +4,6 @@ plugins {
 }
 
 // Mint voice fork diagnostics: surface build failure as a CI annotation.
-println("::error title=MintDiag::configuration reached")
 gradle.buildFinished {
     failure?.let { e ->
         var cur: Throwable? = e
@@ -155,10 +154,10 @@ val fetchIrodoriEngine by tasks.registering {
         }
     }
 }
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
+//tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
     .configureEach { dependsOn(fetchIrodoriEngine) }
 // Declare the generated jniLibs dir with its producer so every consumer
 // (merge, strip, package, lint) depends on the fetch task.
-android.sourceSets.getByName("main").jniLibs.srcDir(
+//android.sourceSets.getByName("main").jniLibs.srcDir(
     files(irodoriJniLibs.get().asFile).builtBy(fetchIrodoriEngine))
 
