@@ -1,3 +1,8 @@
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("com.chaquo.python")
@@ -60,6 +65,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.getByName("main").jniLibs.srcDir("build/generated/irodoriJniLibs")
     lint {
         // Target 35 is the runtime-validated baseline. Newer SDKs and emulator
         // images exist, but their behavior changes have not been validated here.
@@ -121,15 +127,15 @@ val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
             "b1a6dc5c004052e49ee7560b57f78d82418624d357877f66f2fe6020e8a0ac87"
         val apkFile = File(buildDirFile, "irodori-engine.apk")
         apkFile.parentFile.mkdirs()
-        java.net.URI(url).toURL().openStream().use { input ->
+        URI(url).toURL().openStream().use { input ->
             apkFile.outputStream().use { output -> input.copyTo(output) }
         }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = MessageDigest.getInstance("SHA-256")
             .digest(apkFile.readBytes())
             .joinToString("") { byte -> "%02x".format(byte) }
         check(digest == expectedSha256) { "irodori engine APK hash mismatch: $digest" }
         engineFile.parentFile.mkdirs()
-        java.util.zip.ZipFile(apkFile).use { zip ->
+        ZipFile(apkFile).use { zip ->
             val entry = zip.getEntry("lib/arm64-v8a/libirodori.so")
                 ?: error("libirodori.so not found in engine APK")
             zip.getInputStream(entry).use { input ->
