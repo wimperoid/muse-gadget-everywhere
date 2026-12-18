@@ -3,6 +3,20 @@ plugins {
     id("com.chaquo.python")
 }
 
+// Mint voice fork diagnostics: surface build failure as a CI annotation.
+gradle.buildFinished {
+    failure?.let { e ->
+        var cur: Throwable? = e
+        val sb = StringBuilder()
+        while (cur != null) {
+            sb.append(cur.javaClass.simpleName).append(": ")
+                .append(cur.message?.replace("\n", " | ")).append(" ;; ")
+            cur = cur.cause
+        }
+        println("::error title=MintBuildFailure::" + sb.toString().take(900))
+    }
+}
+
 val modernRuntime = providers.gradleProperty("modernRuntime").orNull == "true"
 
 android {
@@ -147,17 +161,3 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
 android.sourceSets.getByName("main").jniLibs.srcDir(
     files(irodoriJniLibs.get().asFile).builtBy(fetchIrodoriEngine))
 
-
-// Mint voice fork diagnostics: surface build failure as a CI annotation.
-gradle.buildFinished {
-    failure?.let { e ->
-        var cur: Throwable? = e
-        val sb = StringBuilder()
-        while (cur != null) {
-            sb.append(cur.javaClass.simpleName).append(": ")
-                .append(cur.message?.replace("\n", " | ")).append(" ;; ")
-            cur = cur.cause
-        }
-        println("::error title=MintBuildFailure::" + sb.toString().take(900))
-    }
-}
