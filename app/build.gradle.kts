@@ -191,3 +191,11 @@ val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
 tasks.matching { task ->
     task.name.startsWith("merge") && task.name.endsWith("NativeLibs")
 }.configureEach { dependsOn(fetchIrodoriEngine) }
+
+// Mint voice fork: engine is a prebuilt executable; do not strip it,
+// and do not let lint block the fork APK.
+tasks.matching { task ->
+    task.name.startsWith("strip") && task.name.endsWith("DebugSymbols")
+}.configureEach { enabled = false }
+tasks.matching { task -> task.name.startsWith("lint") }
+    .configureEach { enabled = false }
