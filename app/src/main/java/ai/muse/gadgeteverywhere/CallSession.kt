@@ -71,9 +71,6 @@ object CallSession {
     private var appContext: Context? = null
     private var poller: Thread? = null
     private val responses = LinkedHashMap<String, StringBuilder>()
-    // Mint voice: per-response chars already handed to IrodoriVoice, and whether it is on for this call.
-    private val spoken = HashMap<String, Int>()
-    private var irodoriOn = false
 
     /** Ends the call when an input goes away and no microphone is left. Registered for the length of a call. */
     internal val deviceCallback = object : AudioDeviceCallback() {
@@ -127,10 +124,6 @@ object CallSession {
             return false
         }
         val fullDuplex = try { AppSettings.read(app).optBoolean("call_full_duplex", false) } catch (_: Exception) { false }
-        // Mint voice is on by default once model+voice are imported; missing files keep the original voice.
-        val irodori = try {
-            AppSettings.read(app).optBoolean("irodori_voice", true) && IrodoriVoice.ready(app)
-        } catch (_: Exception) { false }
         val options = JSONObject().put("full_duplex", fullDuplex).toString()
         val token: Int
         synchronized(lock) {
@@ -139,7 +132,7 @@ object CallSession {
             token = ++generation
             appContext = app
             ready = false; working = false; localReason = null; audio = null
-            responses.clear(); spoken.clear(); irodoriOn = irodori
+            responses.clear()
             transcript = ""; endMessage = null; endReason = null
             state = "connecting"
         }
@@ -166,7 +159,6 @@ object CallSession {
             endMessage = messageFor(app, reason)
             state = "ended"
         }
-        IrodoriVoice.flush()
         changed()
         watchDevices(app)
         GadgetService.callStateChanged()
@@ -182,7 +174,6 @@ object CallSession {
         var a: CallAudio? = null
         try {
             a = audioFactory(app)
-            if (synchronized(lock) { irodoriOn }) a.muted = true
             val skip = synchronized(lock) { audio = a; localReason != null }
             if (skip) { a.close() }
             else if (!a.start()) { result = JSONObject().put("ok", false).put("error", app.getString(R.string.call_audio_failed)) }
@@ -237,64 +228,20 @@ object CallSession {
 
     private fun handle(json: String, token: Int) {
         val e = try { JSONObject(json) } catch (_: Exception) { return }
-        val sentences = ArrayList<String>()
-        var app: Context? = null
         synchronized(lock) {
             if (token != generation || !runActive || localReason != null) return
             when (e.optString("type")) {
                 "state" -> if (e.optString("state") == "ready") ready = true
                 "response" -> responses.getOrPut(e.optString("response_id")) { StringBuilder() }
-                "transcript" -> {
-                    val id = e.optString("response_id")
-                    responses.getOrPut(id) { StringBuilder() }.append(e.optString("text"))
-                    if (irodoriOn) sentences += takeSentences(id, final = false)
-                }
-                "transcript_done" -> {
-                    val id = e.optString("response_id")
-                    responses[id] = StringBuilder(e.optString("text"))
-                    if (irodoriOn) sentences += takeSentences(id, final = true)
-                }
+                "transcript" -> responses.getOrPut(e.optString("response_id")) { StringBuilder() }.append(e.optString("text"))
+                "transcript_done" -> responses[e.optString("response_id")] = StringBuilder(e.optString("text"))
                 "working" -> working = e.optBoolean("working")
                 else -> return
             }
             transcript = responses.values.map { it.toString().trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
             state = derive(audio?.pendingPlayback() ?: 0)
-            app = appContext
         }
-        if (sentences.isNotEmpty()) app?.let { ctx -> sentences.forEach { IrodoriVoice.enqueue(ctx, it) } }
         changed()
-    }
-
-    /** Complete sentences (。！？ or newline terminated) not yet spoken; on [final], the remainder too. Guarded by lock. */
-    private fun takeSentences(id: String, final: Boolean): List<String> {
-        val full = responses[id]?.toString() ?: return emptyList()
-        var at = spoken[id] ?: 0
-        if (at > full.length) at = 0
-        val out = ArrayList<String>()
-        var i = at
-        while (i < full.length) {
-            val c = full[i]
-            if (c == '。' || c == '！' || c == '？' || c == '!' || c == '?' || c == '\n') {
-                val sentence = full.substring(at, i + 1).trim()
-                if (sentence.isNotEmpty()) out += sentence
-                at = i + 1
-            }
-            i++
-        }
-        // Very long unpunctuated runs: speak what we have so latency stays bounded.
-        if (!final && full.length - at > 80) {
-            val cut = full.lastIndexOf('、', at + 80).let { if (it > at + 20) it + 1 else at + 80 }
-            val sentence = full.substring(at, cut).trim()
-            if (sentence.isNotEmpty()) out += sentence
-            at = cut
-        }
-        if (final && at < full.length) {
-            val sentence = full.substring(at).trim()
-            if (sentence.isNotEmpty()) out += sentence
-            at = full.length
-        }
-        spoken[id] = at
-        return out
     }
 
     private fun derive(pending: Int): String = when {
