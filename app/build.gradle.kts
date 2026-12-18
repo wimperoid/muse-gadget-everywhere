@@ -4,6 +4,7 @@ plugins {
 }
 
 // Mint voice fork diagnostics: surface build failure as a CI annotation.
+println("::error title=MintDiag::configuration reached")
 gradle.buildFinished {
     failure?.let { e ->
         var cur: Throwable? = e
