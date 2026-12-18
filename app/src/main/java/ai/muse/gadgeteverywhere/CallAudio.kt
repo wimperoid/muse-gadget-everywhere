@@ -120,6 +120,9 @@ class CallAudio(
     @Volatile var playbackBytes: Long = 0
         private set
 
+    /** When true, reply audio is dropped (Mint voice speaks instead); write still reports a frame pending. */
+    @Volatile var muted: Boolean = false
+
     private enum class State { NEW, RUNNING, STOPPED }
 
     private val lock = Object()
@@ -218,6 +221,12 @@ class CallAudio(
      * call is no longer active.
      */
     fun write(pcm: ByteArray): Int {
+        if (muted) {
+            if (pcm.isEmpty() || pcm.size > FRAME_BYTES || pcm.size % 2 != 0) {
+                throw IllegalArgumentException("playback needs 1 to 960 PCM16 samples")
+            }
+            return if (isActive()) pcm.size else -1
+        }
         synchronized(lock) {
             if (closed || state != State.RUNNING) return -1
             if (pcm.isEmpty() || pcm.size > FRAME_BYTES || pcm.size % 2 != 0) {
@@ -234,6 +243,7 @@ class CallAudio(
 
     /** Discard what has not been heard yet; returns how many bytes that was. */
     fun flush(): Int {
+        if (muted) IrodoriVoice.flush()
         val t: AudioTrack?
         val discarded: Int
         synchronized(lock) {
