@@ -73,6 +73,8 @@ android {
             useLegacyPackaging = true
         }
     }
+    sourceSets.getByName("main").jniLibs.srcDir(
+        layout.buildDirectory.dir("generated/irodoriJniLibs").get().asFile)
 }
 
 chaquopy {
@@ -140,7 +142,6 @@ val fetchIrodoriEngine by tasks.registering {
         }
     }
 }
-android.sourceSets.getByName("main").jniLibs.srcDir(irodoriJniLibs.get().asFile)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
     .configureEach { dependsOn(fetchIrodoriEngine) }
 
