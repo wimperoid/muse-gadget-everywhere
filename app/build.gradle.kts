@@ -117,13 +117,14 @@ val irodoriJniLibsDir =
     layout.buildDirectory.dir("generated/irodoriJniLibs").get().asFile
 val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
     val engineFile = File(irodoriJniLibsDir, "arm64-v8a/libirodori.so")
+    val buildDirFile = layout.buildDirectory.get().asFile
     outputs.file(engineFile)
     doLast {
         val url = "https://github.com/papadenkilab/irodori-android/releases/download/" +
             "v0.1.0-preview-custom/irodori-android-custom-debug-arm64.apk"
         val expectedSha256 =
             "b1a6dc5c004052e49ee7560b57f78d82418624d357877f66f2fe6020e8a0ac87"
-        val apkFile = File(layout.buildDirectory.get().asFile, "irodori-engine.apk")
+        val apkFile = File(buildDirFile, "irodori-engine.apk")
         apkFile.parentFile.mkdirs()
         java.net.URI(url).toURL().openStream().use { input ->
             apkFile.outputStream().use { output -> input.copyTo(output) }
