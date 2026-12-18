@@ -142,6 +142,25 @@ class SettingsActivity : Activity() {
             setOnClickListener { pickIrodoriFile(REQ_VOICE) }
         })
         irodoriStatusRef = { showIrodoriStatus() }
+        val micGateLabel = Ui.bodyText(this, 14f).apply { setPadding(0, 20, 0, 0) }
+        val micGate = android.widget.SeekBar(this).apply {
+            tag = "mic_gate"
+            max = 50
+            progress = config.optInt("mic_gate", 23).coerceIn(0, 50)
+        }
+        fun showMicGate() {
+            micGateLabel.text = if (micGate.progress <= 0) getString(R.string.mic_gate_off)
+                else getString(R.string.mic_gate_value, micGate.progress - 65)
+        }
+        micGate.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) = showMicGate()
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+        })
+        showMicGate()
+        group.addView(micGateLabel)
+        group.addView(micGate)
+        group.addView(Ui.bodyText(this, 14f).apply { text = getString(R.string.mic_gate_help) })
         section(R.string.settings_automation, R.string.settings_automation_help)
         toggle("automation_api", R.string.automation_api)
         var automationKey = config.optString("automation_key")
@@ -170,6 +189,7 @@ class SettingsActivity : Activity() {
                         if (value.isNotEmpty()) result.put(key, value)
                     }
                     toggles.forEach { (key, view) -> result.put(key, view.isChecked) }
+                    result.put("mic_gate", micGate.progress)
                     if (result.optBoolean("automation_api") && automationKey.isEmpty()) automationKey = Automation.newKey()
                     if (automationKey.isNotEmpty()) result.put("automation_key", automationKey)
                     val port = result.optString("mqtt_port")
