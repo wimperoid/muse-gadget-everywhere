@@ -55,7 +55,6 @@
 
     <application
         android:name=".GadgetApplication"
-        android:extractNativeLibs="true"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:fullBackupContent="@xml/full_backup_content"
