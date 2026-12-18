@@ -60,7 +60,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets.getByName("main").jniLibs.srcDir("build/generated/irodoriJniLibs")
     lint {
         // Target 35 is the runtime-validated baseline. Newer SDKs and emulator
         // images exist, but their behavior changes have not been validated here.
