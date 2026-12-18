@@ -55,6 +55,21 @@ android {
     sourceSets.getByName("androidTest").assets.srcDir("../vendor/muse-gadget-sdk/linux/tests/vectors")
     // Release keys stay outside source control. Missing values produce an
     // explicitly unsigned APK, never a release signed with the debug key.
+    // Mint voice fork: fixed debug key so CI builds update in place (pairing and
+    // imported model survive). The keystore is base64 in source; it only signs
+    // debug builds of this fork.
+    signingConfigs.getByName("debug") {
+        val encoded = file("mint-debug.keystore.b64")
+        if (encoded.exists()) {
+            val decoded = layout.buildDirectory.file("mint-debug.keystore").get().asFile
+            decoded.parentFile.mkdirs()
+            decoded.writeBytes(java.util.Base64.getMimeDecoder().decode(encoded.readText()))
+            storeFile = decoded
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     val releaseStore = providers.environmentVariable("MUSE_RELEASE_STORE").orNull
     if (releaseStore != null) {
         signingConfigs.create("production") {
