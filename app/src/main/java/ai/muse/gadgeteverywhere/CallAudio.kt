@@ -133,6 +133,16 @@ class CallAudio(
     private val captured = ArrayDeque<ByteArray>()
     @Volatile private var lastLevel = 0f
 
+    // Noise gate: frames below the threshold RMS are sent as silence so room noise does not
+    // trigger the server VAD. A short delay line (pre-roll) keeps speech onsets intact, and a
+    // hangover keeps the gate open through brief pauses inside a sentence.
+    private val gateThreshold: Float = run {
+        val slider = try { AppSettings.read(context).optInt("mic_gate", GATE_DEFAULT) } catch (_: Exception) { GATE_DEFAULT }
+        if (slider <= 0) 0f else Math.pow(10.0, (slider - 65) / 20.0).toFloat() // slider 1..50 -> -64..-15 dBFS
+    }
+    private val preRoll = ArrayDeque<Pair<ShortArray, Float>>()
+    private var hangover = 0
+
     // Playback side (guarded by lock).
     private val queue = ArrayDeque<ByteArray>()
     private var queuedBytes = 0
@@ -408,9 +418,19 @@ class CallAudio(
 
     private fun deliver(frame: ShortArray) {
         var sum = 0.0
+        for (s in frame) sum += s.toDouble() * s
+        val level = (sqrt(sum / frame.size) / 32768.0).toFloat().coerceIn(0f, 1f)
+        lastLevel = level
+        // Delay line: emit the frame from PREROLL_FRAMES ago, gated by whether any frame in
+        // the window (or the hangover after it) reached the threshold.
+        preRoll.addLast(frame.copyOf() to level)
+        if (preRoll.size <= PREROLL_FRAMES) return
+        val (out, outLevel) = preRoll.removeFirst()
+        val loud = outLevel >= gateThreshold || preRoll.any { it.second >= gateThreshold }
+        if (loud) hangover = HANGOVER_FRAMES else if (hangover > 0) hangover--
+        val open = gateThreshold <= 0f || loud || hangover > 0
         val bytes = ByteBuffer.allocate(FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-        for (s in frame) { sum += s.toDouble() * s; bytes.putShort(s) }
-        lastLevel = (sqrt(sum / frame.size) / 32768.0).toFloat().coerceIn(0f, 1f)
+        for (s in out) bytes.putShort(if (open) s else 0)
         synchronized(lock) {
             if (closed || state != State.RUNNING) return
             if (captured.size >= MAX_CAPTURE_FRAMES) {
@@ -467,5 +487,8 @@ class CallAudio(
         const val MAX_QUEUE = 8 * FRAME_BYTES
         const val TRACK_BUFFER = 4 * FRAME_BYTES
         const val SLICE_BYTES = 480
+        const val GATE_DEFAULT = 23 // -42 dBFS RMS
+        const val PREROLL_FRAMES = 3 // 120 ms
+        const val HANGOVER_FRAMES = 15 // 600 ms
     }
 }
