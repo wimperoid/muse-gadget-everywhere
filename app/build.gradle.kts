@@ -64,8 +64,6 @@ android {
         // images exist, but their behavior changes have not been validated here.
         // New issues still fail the build; only baselined ones are silent.
         baseline = file("lint-baseline.xml")
-        // Mint voice fork: do not let new lint findings block the APK build.
-        abortOnError = false
     }
 }
 
@@ -102,53 +100,4 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-}
-
-// Mint voice: fetch the irodori engine (libirodori.so) from papadenkilab's
-// irodori-android release and bundle it as a native library, so the call
-// transcript can be spoken on-device. Hash-pinned; skipped if already present.
-val irodoriJniLibs = layout.buildDirectory.dir("generated/irodoriJniLibs")
-val irodoriEngineDir = irodoriJniLibs.map { it.dir("arm64-v8a") }
-val fetchIrodoriEngine by tasks.registering {
-    val engine = irodoriEngineDir.get().file("libirodori.so").asFile
-    outputs.file(engine)
-    doLast {
-        val url = "https://github.com/papadenkilab/irodori-android/releases/download/" +
-            "v0.1.0-preview-custom/irodori-android-custom-debug-arm64.apk"
-        val expectedSha256 = "b1a6dc5c004052e49ee7560b57f78d82418624d357877f66f2fe6020e8a0ac87"
-        val apk = layout.buildDirectory.file("irodori-engine.apk").get().asFile
-        apk.parentFile.mkdirs()
-        java.net.URI(url).toURL().openStream().use { input ->
-            apk.outputStream().use { input.copyTo(it) }
-        }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
-        check(digest == expectedSha256) { "irodori engine APK hash mismatch: $digest" }
-        engine.parentFile.mkdirs()
-        java.util.zip.ZipFile(apk).use { zip ->
-            val entry = zip.getEntry("lib/arm64-v8a/libirodori.so")
-                ?: error("libirodori.so not found in engine APK")
-            zip.getInputStream(entry).use { input ->
-                engine.outputStream().use { input.copyTo(it) }
-            }
-        }
-    }
-}
-android.sourceSets.getByName("main").jniLibs.srcDir(irodoriJniLibs.get().asFile)
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
-    .configureEach { dependsOn(fetchIrodoriEngine) }
-
-// Diagnostic: surface build failure as a GitHub Actions annotation.
-tasks.configureEach {
-    doFirst { println("::warning file=app/build.gradle.kts,line=1,title=task::$name") }
-}
-gradle.buildFinished {
-    var failure: Throwable? = this.failure
-    var depth = 0
-    while (failure != null && depth < 6) {
-        val msg = (failure.javaClass.name + ": " + failure.message).replace("\n", " ").take(900)
-        println("::warning file=app/build.gradle.kts,line=1,title=gradle-failure-$depth::$msg")
-        failure = failure.cause
-        depth++
-    }
 }
