@@ -51,10 +51,19 @@ object IrodoriVoice {
     @Volatile var pendingBytes: Int = 0
         private set
 
+    // Half-duplex: estimated wall-clock end of current playback. The microphone is
+    // muted while speaking (plus a short tail) so Mint's own voice does not echo
+    // back and self-trigger the call. Barge-in is off by design.
+    @Volatile private var playbackEndMs: Long = 0
+
+    fun isSpeaking(): Boolean =
+        queue.isNotEmpty() || System.currentTimeMillis() < playbackEndMs + 300
+
     fun enqueue(context: Context, sentence: String) {
         val text = sentence.trim()
         if (text.isEmpty()) return
         appContext = context.applicationContext
+        playbackEndMs = maxOf(playbackEndMs, System.currentTimeMillis() + 500)
         queue.offer(text)
         ensureThread()
     }
@@ -64,6 +73,7 @@ object IrodoriVoice {
         generation.incrementAndGet()
         queue.clear()
         pendingBytes = 0
+        playbackEndMs = 0
         try { track?.pause(); track?.flush(); track?.play() } catch (_: Exception) {}
     }
 
@@ -165,6 +175,8 @@ object IrodoriVoice {
                             off += n
                         }
                         pendingBytes = (pendingBytes - pcm.size).coerceAtLeast(0)
+                        val chunkMs = pcm.size / 2 * 1000L / sampleRate
+                        playbackEndMs = maxOf(playbackEndMs, System.currentTimeMillis()) + chunkMs
                     }
                 }
                 "end" -> {
