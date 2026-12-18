@@ -110,9 +110,10 @@ dependencies {
 // irodori-android release and bundle it as a native library.
 val irodoriJniLibsDir =
     layout.buildDirectory.dir("generated/irodoriJniLibs").get().asFile
+val irodoriBuildDir = layout.buildDirectory.get().asFile
 val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
     val engineFile = File(irodoriJniLibsDir, "arm64-v8a/libirodori.so")
-    val buildDirFile = layout.buildDirectory.get().asFile
+    val buildDirFile = irodoriBuildDir
     outputs.file(engineFile)
     doLast {
         val url = "https://github.com/papadenkilab/irodori-android/releases/download/" +
