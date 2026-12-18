@@ -21,7 +21,7 @@ gradle.buildFinished {
                 .append(cur.message).append("\n")
             cur = cur.cause
         }
-        java.io.File(summary).appendText(sb.toString())
+        File(summary).appendText(sb.toString())
     }
 }
 
