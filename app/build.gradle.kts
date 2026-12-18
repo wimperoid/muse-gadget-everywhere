@@ -2,6 +2,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.zip.ZipFile
 
 plugins {
@@ -63,7 +64,7 @@ android {
         if (encoded.exists()) {
             val decoded = layout.buildDirectory.file("mint-debug.keystore").get().asFile
             decoded.parentFile.mkdirs()
-            decoded.writeBytes(java.util.Base64.getMimeDecoder().decode(encoded.readText()))
+            decoded.writeBytes(Base64.getMimeDecoder().decode(encoded.readText()))
             storeFile = decoded
             storePassword = "android"
             keyAlias = "androiddebugkey"
