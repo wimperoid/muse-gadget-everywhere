@@ -57,6 +57,9 @@
     <string name="irodori_importing">Importing…</string>
     <string name="irodori_imported">Imported.</string>
     <string name="irodori_import_failed">Import failed.</string>
+    <string name="mic_gate_off">Microphone sensitivity: gate off (everything is sent)</string>
+    <string name="mic_gate_value">Microphone sensitivity: sounds below %1$d dB are muted</string>
+    <string name="mic_gate_help">Raise the slider if room noise keeps triggering replies; lower it if quiet speech is cut off. The left end turns the gate off.</string>
     <string name="notif_connected">Connected to your Muse</string>
     <string name="stop_service">Stop service</string>
     <string name="settings_title">Settings</string>
