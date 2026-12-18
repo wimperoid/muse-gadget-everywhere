@@ -3,19 +3,6 @@ plugins {
     id("com.chaquo.python")
 }
 
-// Mint voice fork diagnostics: surface build failure as a CI annotation.
-gradle.buildFinished {
-    failure?.let { e ->
-        var cur: Throwable? = e
-        val sb = StringBuilder()
-        while (cur != null) {
-            sb.append(cur.javaClass.simpleName).append(": ")
-                .append(cur.message?.replace("\n", " | ")).append(" ;; ")
-            cur = cur.cause
-        }
-        println("::error title=MintBuildFailure::" + sb.toString().take(900))
-    }
-}
 
 val modernRuntime = providers.gradleProperty("modernRuntime").orNull == "true"
 
@@ -80,12 +67,6 @@ android {
         baseline = file("lint-baseline.xml")
         // Mint voice fork: do not let new lint findings block the APK build.
         abortOnError = false
-    }
-    packaging {
-        jniLibs {
-            // Extract native libs so libirodori.so can run as a worker process.
-            useLegacyPackaging = true
-        }
     }
 }
 
