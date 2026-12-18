@@ -1,4 +1,5 @@
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -134,9 +135,29 @@ val fetchIrodoriEngine = tasks.register("fetchIrodoriEngine") {
             "b1a6dc5c004052e49ee7560b57f78d82418624d357877f66f2fe6020e8a0ac87"
         val apkFile = File(buildDirFile, "irodori-engine.apk")
         apkFile.parentFile.mkdirs()
-        URI(url).toURL().openStream().use { input ->
-            apkFile.outputStream().use { output -> input.copyTo(output) }
+        var lastError: Exception? = null
+        var downloaded = false
+        for (attempt in 1..3) {
+            try {
+                val connection = URI(url).toURL().openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                connection.connectTimeout = 30000
+                connection.readTimeout = 120000
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; MintVoiceBuild/1.0)")
+                connection.setRequestProperty("Accept", "application/octet-stream")
+                val code = connection.responseCode
+                check(code in 200..299) { "engine download HTTP $code" }
+                connection.inputStream.use { input ->
+                    apkFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                downloaded = true
+                break
+            } catch (e: Exception) {
+                lastError = e
+                println("::warning title=MintEngineFetch::attempt $attempt failed: ${e.message}")
+            }
         }
+        check(downloaded) { "engine download failed: ${lastError?.message}" }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(apkFile.readBytes())
             .joinToString("") { byte -> "%02x".format(byte) }
