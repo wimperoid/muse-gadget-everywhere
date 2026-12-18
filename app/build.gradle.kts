@@ -154,10 +154,8 @@ val fetchIrodoriEngine by tasks.registering {
         }
     }
 }
-//tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
-    .configureEach { dependsOn(fetchIrodoriEngine) }
+// (bisect) engine wiring disabled
 // Declare the generated jniLibs dir with its producer so every consumer
 // (merge, strip, package, lint) depends on the fetch task.
-//android.sourceSets.getByName("main").jniLibs.srcDir(
-    files(irodoriJniLibs.get().asFile).builtBy(fetchIrodoriEngine))
+// (bisect) generated jniLibs disabled
 
