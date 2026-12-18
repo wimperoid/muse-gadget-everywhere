@@ -66,6 +66,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets.getByName("main").jniLibs.srcDir("build/generated/irodoriJniLibs")
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/libirodori.so"
+        }
+        doNotStrip("**/libirodori.so")
+    }
     lint {
         // Target 35 is the runtime-validated baseline. Newer SDKs and emulator
         // images exist, but their behavior changes have not been validated here.
