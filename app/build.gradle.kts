@@ -9,6 +9,22 @@ plugins {
     id("com.chaquo.python")
 }
 
+gradle.buildFinished {
+    val summary = System.getenv("GITHUB_STEP_SUMMARY")
+    if (summary != null) {
+        val sb = StringBuilder()
+        sb.append("\n## Mint build result\n")
+        var cur: Throwable? = failure
+        if (cur == null) sb.append("SUCCESS\n")
+        while (cur != null) {
+            sb.append("- ").append(cur.javaClass.name).append(": ")
+                .append(cur.message).append("\n")
+            cur = cur.cause
+        }
+        java.io.File(summary).appendText(sb.toString())
+    }
+}
+
 
 val modernRuntime = providers.gradleProperty("modernRuntime").orNull == "true"
 
