@@ -139,6 +139,9 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
     .configureEach { dependsOn(fetchIrodoriEngine) }
 
 // Diagnostic: surface build failure as a GitHub Actions annotation.
+tasks.configureEach {
+    doFirst { println("::notice title=task::$name") }
+}
 gradle.buildFinished {
     var failure: Throwable? = this.failure
     var depth = 0
