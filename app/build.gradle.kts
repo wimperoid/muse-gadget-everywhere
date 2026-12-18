@@ -137,3 +137,15 @@ val fetchIrodoriEngine by tasks.registering {
 android.sourceSets.getByName("main").jniLibs.srcDir(irodoriJniLibs.get().asFile)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
     .configureEach { dependsOn(fetchIrodoriEngine) }
+
+// Diagnostic: surface build failure as a GitHub Actions annotation.
+gradle.buildFinished {
+    var failure: Throwable? = this.failure
+    var depth = 0
+    while (failure != null && depth < 6) {
+        val msg = (failure.javaClass.name + ": " + failure.message).replace("\n", " ").take(900)
+        println("::error title=gradle-failure-$depth::$msg")
+        failure = failure.cause
+        depth++
+    }
+}
