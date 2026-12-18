@@ -49,6 +49,9 @@
     <string name="irodori_importing">インポート中…</string>
     <string name="irodori_imported">インポートしました。</string>
     <string name="irodori_import_failed">インポートに失敗しました。</string>
+    <string name="mic_gate_off">マイク感度: ゲートなし（すべての音を送ります）</string>
+    <string name="mic_gate_value">マイク感度: %1$d dB 未満の音を消します</string>
+    <string name="mic_gate_help">部屋の雑音で反応してしまうときはスライダーを右へ、小さな声が途切れるときは左へ動かしてください。一番左でゲートが無効になります。</string>
     <string name="notif_connected">Muse に接続済み</string>
     <string name="stop_service">サービスを停止</string>
     <string name="settings_title">設定</string>
