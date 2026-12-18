@@ -105,11 +105,11 @@ dependencies {
 // Mint voice: fetch the irodori engine (libirodori.so) from papadenkilab's
 // irodori-android release and bundle it as a native library, so the call
 // transcript can be spoken on-device. Hash-pinned; skipped if already present.
-val irodoriEngineDir = layout.projectDirectory.dir("src/main/jniLibs/arm64-v8a")
+val irodoriJniLibs = layout.buildDirectory.dir("generated/irodoriJniLibs")
+val irodoriEngineDir = irodoriJniLibs.map { it.dir("arm64-v8a") }
 val fetchIrodoriEngine by tasks.registering {
-    val engine = irodoriEngineDir.file("libirodori.so").asFile
+    val engine = irodoriEngineDir.get().file("libirodori.so").asFile
     outputs.file(engine)
-    onlyIf { !engine.exists() }
     doLast {
         val url = "https://github.com/papadenkilab/irodori-android/releases/download/" +
             "v0.1.0-preview-custom/irodori-android-custom-debug-arm64.apk"
@@ -132,4 +132,6 @@ val fetchIrodoriEngine by tasks.registering {
         }
     }
 }
-tasks.named("preBuild") { dependsOn(fetchIrodoriEngine) }
+android.sourceSets.getByName("main").jniLibs.srcDir(irodoriJniLibs.get().asFile)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
+    .configureEach { dependsOn(fetchIrodoriEngine) }
